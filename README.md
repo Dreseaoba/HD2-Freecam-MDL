@@ -28,7 +28,7 @@ Credits and references include Goose's War Journalist for camera handling, the M
 
 P 键模拟点击（仅适配IAS）。在 F4 里将鼠标移到目标上，按 P 再松开确认。只向 IAS 补充左键状态，不发送系统鼠标事件。左键仍可能开枪。角色移动键仍有效，罗盘仍可能随鼠标转动。
 
-动作名称旁补充按键提示，未读取到自定义键时显示默认键。方括号用 [ 和 ] 表示。MDL3 自绘的右侧栏仍可能显示英文名。静态标签可能需要重启后刷新。
+若 MDL3 未提供绑定查询接口，Freecam 会只读 MDL.cfg 中本模组的已保存键位，约每秒刷新一次。未读取到自定义键时显示默认键。MDL3 自绘的右侧栏仍可能显示英文名。
 
 MDL3 设置 → MOD 设置 → Freecam → 恢复默认键位，开启并应用后自动复位。操作会退出自由镜头，重置本模组 14 个键位，保留镜头预设。优先逐项清除自定义绑定。若加载器缺少接口，默认键立即生效，需重启游戏刷新绑定菜单后再改键。仅需恢复单项时，可直接在 MDL3 绑定菜单右键点击对应按键行。日志在 `%APPDATA%\Arrowhead\Helldivers2\ias_freecam.log`，兼容模式在同目录的 `ias_freecam_profile.txt` 保存组号。
 

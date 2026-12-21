@@ -73,9 +73,36 @@ local symbols={
     ["back slash"]="\\"
 }
 
+-- MDL3 API 3 exposes is_down but may omit binding(). Read only our own saved rows.
+local savedKeys={}
+local function refreshLabels()
+    if not next(actions) then savedKeys={}; return end
+    if bindingsAPI and type(bindingsAPI.binding)=="function" then return end
+    local root=os and os.getenv and os.getenv("LOCALAPPDATA")
+    if not (root and io and io.open) then return end
+    local f,why=io.open(root.."\\MDL\\Helldivers2\\MDL.cfg","r")
+    if not f then
+        if not mod.labelWarning then log("warning: key labels "..tostring(why)); mod.labelWarning=true end
+        return
+    end
+    local data,err=f:read("*a")
+    f:close()
+    if not data then log("warning: key labels "..tostring(err)); return end
+    if not data:match("bindings%s*=%s*{") or not data:match("}%s*$") then return end
+    local result={}
+    for id,body in data:gmatch('%["(iaslab%.freecam%.[%w_.]+)"%]%s*=%s*(%b{})') do
+        local button=body:match('button%s*=%s*"([^"]+)"')
+        local device=body:match('device%s*=%s*"([^"]+)"')
+        if button then
+            result[id]=(device and device~="keyboard") and (device.." "..button) or button
+        end
+    end
+    savedKeys=result
+end
+
 -- Share the displayed binding between the native menu and the camera overlay.
 local function keyLabel(api,id,b)
-    local button=b.fallback or b[3]
+    local button=savedKeys[id] or b.fallback or b[3]
     if id and api and type(api.binding)=="function" then
         local ok,mapping=pcall(api.binding,id)
         if ok and type(mapping)=="table" then
@@ -475,6 +502,7 @@ local function updateGuide(s,dt)
     if s.hidden then clearGuide(s); return end
     if s.panel and s.nextDraw>dt then s.nextDraw=s.nextDraw-dt; return end
     s.nextDraw=1
+    refreshLabels()
     s.panel=s.panel or canvas(90)
     local g=s.panel
     local yellow="#FFE252"
@@ -666,6 +694,7 @@ local function update(dt)
         if refresh<=0 then
             refresh=1
             local ok,err=pcall(readKeys)
+            if ok then refreshLabels() end
             if not ok and err~=lastError then log("warning: "..tostring(err)); lastError=err end
             if ok then lastError=nil end
         end
