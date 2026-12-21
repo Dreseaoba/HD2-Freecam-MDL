@@ -1,35 +1,42 @@
 """Build the freecam as an independent MDL3 archive using the tested probe layout."""
 import json
-import runpy
+import argparse
 import struct
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-PROBE = ROOT.parent / "MDL3-Camera-Probe"
 VERSION = "1.2.2"
 GUID = "50d9e226-a547-47a1-8cef-21c48893cb63"
 PATH = b"mods/iaslab/freecam"
 
 
-def build():
-    """Reuse the verified archive header, replacing the script key and sizes."""
-    helper = runpy.run_path(str(PROBE / "build.py"))
+def build(dev):
+    """Encode a single Lua resource with the stable Freecam resource ID."""
     source = (ROOT / "freecam.lua").read_bytes()
     assert source.splitlines()[0] == b"-- HD2-Addon: " + PATH
     assert f'version="{VERSION}"'.encode() in source
-    header = helper["archive"]((PROBE / "probe.lua").read_bytes())[:200]
-    key = helper["resource_id"](PATH)
-    data = header + source + bytes(-(200+len(source)) % 16)
-    for offset, fmt, value in [(32,"Q",len(data)), (104,"Q",key),
-                               (160,"I",len(source)+8), (192,"I",len(source))]:
-        struct.pack_into("<"+fmt, data, offset, value)
-    name = "Freecam " + VERSION
+    label = VERSION
+    if dev is not None:
+        if dev < 1:
+            raise ValueError("Expected a positive development build number")
+        label += f".dev{dev:02d}"
+        source = source.replace(f'version="{VERSION}"'.encode(), f'version="{label}"'.encode(), 1)
+    key, lua = 0xE89888F4D1224CBA, 0xA14E8DFA2CD117E2
+    data = bytearray((200+len(source)+15) & ~15)
+    struct.pack_into("<III",data,0,0xF0000011,1,1)
+    struct.pack_into("<Q",data,32,len(data))
+    struct.pack_into("<QQII",data,80,lua,1,16,16)
+    struct.pack_into("<QQQ",data,104,key,lua,192)
+    struct.pack_into("<5I",data,160,len(source)+8,0,0,16,16)
+    struct.pack_into("<II",data,192,len(source),2)
+    data[200:200+len(source)] = source
+    name = "Freecam " + label
     manifest = dict(Version=1, Guid=GUID, Name=name, Description="Free camera with camera presets for MDL3",
                     Options=[dict(Name=name, Description="Requires MDL3. F10 toggles the camera.", Include=["core"])])
-    path = ROOT / f"Freecam-MDL3-{VERSION}.zip"
-    base = helper["BASE"]
-    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+    path = ROOT / f"Freecam-MDL3-{label}.zip"
+    base = "core/9ba626afa44a3aa3.patch_0"
+    with zipfile.ZipFile(path, "x", zipfile.ZIP_DEFLATED) as z:
         z.writestr("manifest.json", json.dumps(manifest, indent=2))
         z.writestr("README.md", (ROOT / "README.md").read_bytes())
         z.writestr(base, data)
@@ -49,4 +56,6 @@ def build():
 
 
 if __name__ == "__main__":
-    build()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dev", type=int)
+    build(parser.parse_args().dev)
